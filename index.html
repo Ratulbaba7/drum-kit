@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drum Kit</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',sans-serif}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1c0f2e;gap:26px;padding:20px}
+h1{color:#f5d0fe}
+.pads{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.pad{display:flex;flex-direction:column;align-items:center;justify-content:center;width:110px;height:110px;border-radius:18px;border:3px solid #7e22ce;background:#2e1065;color:#f5d0fe;cursor:pointer;transition:.08s;user-select:none}
+.pad kbd{font-size:1.5rem;font-weight:800;background:#a21caf;color:#fff;border-radius:8px;padding:3px 12px;margin-bottom:8px}
+.pad span{font-size:.82rem;color:#d8b4fe}
+.pad.active{transform:scale(.93);background:#c026d3;color:#fff;box-shadow:0 0 34px #d946ef}
+p.hint{color:#a78bfa;font-size:.9rem}
+</style>
+</head>
+<body>
+<h1>&#129345; Drum Kit</h1>
+<div class="pads" id="pads"></div>
+<p class="hint">Click the pads or press the keys A S D F G H</p>
+<script>
+const SOUNDS=[
+ {k:'A',name:'Kick',play:t=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(42,t+.15);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.28);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.3)}},
+ {k:'S',name:'Snare',play:t=>{noise(t,.18,1400,'highpass',.55);const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=190;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.14)}},
+ {k:'D',name:'Clap',play:t=>{[0,.03,.06].forEach(off=>noise(t+off,.11,1500,'bandpass',.4))}},
+ {k:'F',name:'Hi-hat',play:t=>noise(t,.05,7500,'highpass',.32)},
+ {k:'G',name:'Tom',play:t=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(210,t);o.frequency.exponentialRampToValueAtTime(72,t+.25);g.gain.setValueAtTime(.75,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g).connect(a.destination);o.start(t);o.stop(t+.35)}},
+ {k:'H',name:'Bass',play:t=>{const o=a.createOscillator(),g=a.createGain(),f=a.createBiquadFilter();o.type='square';o.frequency.setValueAtTime(84,t);o.frequency.exponentialRampToValueAtTime(48,t+.22);f.type='lowpass';f.frequency.value=340;g.gain.setValueAtTime(.6,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(f).connect(g).connect(a.destination);o.start(t);o.stop(t+.33)}}
+];
+let a;
+function ensureCtx(){
+  if(!a)a=new (window.AudioContext||window.webkitAudioContext)();
+  if(a.state==='suspended')a.resume();
+  return a.currentTime;
+}
+let noiseBuf=null;
+function noise(t,dur,freq,type,vol){
+  if(!noiseBuf){
+    noiseBuf=a.createBuffer(1,a.sampleRate,a.sampleRate);
+    const d=noiseBuf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }
+  const src=a.createBufferSource(),g=a.createGain(),f=a.createBiquadFilter();
+  src.buffer=noiseBuf;f.type=type;f.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  src.connect(f).connect(g).connect(a.destination);
+  src.start(t);src.stop(t+dur);
+}
+const wrap=document.getElementById('pads');
+SOUNDS.forEach(s=>{
+  const b=document.createElement('button');
+  b.className='pad';
+  b.innerHTML='<kbd>'+s.k+'</kbd><span>'+s.name+'</span>';
+  const hit=()=>{
+    try{s.play(ensureCtx())}catch{}
+    b.classList.add('active');
+    setTimeout(()=>b.classList.remove('active'),120);
+  };
+  b.onclick=hit;
+  b.dataset.key=s.k.toLowerCase();
+  wrap.appendChild(b);
+});
+document.addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  const pad=[...document.querySelectorAll('.pad')].find(p=>p.dataset.key===e.key.toLowerCase());
+  if(pad)pad.click();
+});
+</script>
+</body>
+</html>
